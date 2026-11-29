@@ -73,6 +73,60 @@ To start the MCP server:
 $ python my_app.py mcp
 ```
 
+## Using a Typer command group
+
+Install Typer alongside Click MCP:
+
+```bash
+pip install click-mcp "typer>=0.29"
+```
+
+Save this as `directory.py`. Both commands stay on the CLI, but the MCP
+server exposes only the read-only `member` command.
+
+```python
+import typer
+from typer.main import get_command
+
+from click_mcp import click_mcp
+
+app = typer.Typer()
+
+
+@app.command()
+def member(member_id: int):
+    """Show a team member by ID."""
+    typer.echo(f"Member {member_id}")
+
+
+@app.command()
+def version():
+    """Show the CLI version."""
+    typer.echo("1.0")
+
+
+if __name__ == "__main__":
+    group = get_command(app)
+    click_mcp(
+        "directory",
+        group,
+        include_all_commands=False,
+        command_metadata={
+            ("member",): {
+                "include": True,
+                "annotations": {"readOnlyHint": True},
+            },
+        },
+    )
+    group()
+```
+
+Configure your MCP client to launch `python directory.py mcp` over stdio.
+After initialization, `tools/list` returns a single tool named `member`.
+The `version` command is still available as `python directory.py version`
+but is not exposed to MCP clients. The allowlist controls exposure;
+`readOnlyHint` only describes the tool to clients.
+
 ## Advanced Usage
 
 ### Customizing the MCP Command Name
@@ -150,41 +204,6 @@ An exposed command needs unique parameter names across its parent groups and
 its own parameters. If two parameters share a name, server startup reports the
 tool and the duplicate parameter. Give the two Click parameters distinct
 destination names to expose both.
-
-### Using a Typer command group
-
-Build a command group from your Typer app and attach the server command to
-that group. Use a root callback or multiple commands so the app produces a
-group.
-
-```python
-import typer
-from typer.main import get_command
-
-from click_mcp import click_mcp
-
-app = typer.Typer()
-
-
-@app.callback()
-def main():
-    """Team directory."""
-
-
-@app.command()
-def member(member_id: int, limit: int = 3):
-    """Show a team member."""
-    typer.echo(f"Member {member_id}, limit {limit}")
-
-
-if __name__ == "__main__":
-    group = get_command(app)
-    click_mcp("directory", group)
-    group()
-```
-
-Run `python directory.py mcp` to expose the generated tools. Typer remains
-an optional dependency.
 
 ### Exposing only selected commands
 
